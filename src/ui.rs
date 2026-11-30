@@ -51,7 +51,7 @@ pub fn interactive_menu(title: &str, items: &[(&str, &str)]) -> Option<char> {
                 }
                 KeyCode::Char(c) => {
                     let c = c.to_ascii_lowercase();
-                    if items.iter().any(|(k, _)| k.chars().next() == Some(c)) {
+                    if items.iter().any(|(k, _)| k.starts_with(c)) {
                         let _ = disable_raw_mode();
                         break Some(c);
                     }

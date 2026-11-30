@@ -1,5 +1,8 @@
 use crate::config::Config;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 const BASE_NAMES: &[&str] = &[
     "docker-compose.yml",
@@ -99,12 +102,12 @@ fn scan_directory(
 /// - docker-compose.yml (+ optional override) → one entry, compose_files=[] (docker handles merge)
 /// - docker-compose.prod.yml → separate entry with variant="prod"
 /// - Single file total (any type) → one entry, no variant label
-fn group_compose_files(files: &[String], dir_name: &str, path: &PathBuf) -> Vec<Service> {
+fn group_compose_files(files: &[String], dir_name: &str, path: &Path) -> Vec<Service> {
     // Single file: no need to differentiate, no variant label
     if files.len() == 1 {
         return vec![Service {
             name: dir_name.to_string(),
-            path: path.clone(),
+            path: path.to_path_buf(),
             compose_files: vec![files[0].clone()],
             variant: None,
         }];
@@ -122,7 +125,7 @@ fn group_compose_files(files: &[String], dir_name: &str, path: &PathBuf) -> Vec<
     if has_base {
         services.push(Service {
             name: dir_name.to_string(),
-            path: path.clone(),
+            path: path.to_path_buf(),
             compose_files: vec![],
             variant: None,
         });
@@ -132,7 +135,7 @@ fn group_compose_files(files: &[String], dir_name: &str, path: &PathBuf) -> Vec<
     for file in &variants {
         services.push(Service {
             name: dir_name.to_string(),
-            path: path.clone(),
+            path: path.to_path_buf(),
             compose_files: vec![file.to_string()],
             variant: Some(extract_variant(file)),
         });
@@ -143,7 +146,7 @@ fn group_compose_files(files: &[String], dir_name: &str, path: &PathBuf) -> Vec<
         for file in files {
             services.push(Service {
                 name: dir_name.to_string(),
-                path: path.clone(),
+                path: path.to_path_buf(),
                 compose_files: vec![file.clone()],
                 variant: Some(extract_variant(file)),
             });
@@ -167,7 +170,7 @@ fn extract_variant(filename: &str) -> String {
         .to_string()
 }
 
-fn get_compose_files(dir: &PathBuf) -> Vec<String> {
+fn get_compose_files(dir: &Path) -> Vec<String> {
     let mut files = Vec::new();
 
     if let Ok(entries) = fs::read_dir(dir) {
@@ -187,4 +190,67 @@ fn get_compose_files(dir: &PathBuf) -> Vec<String> {
 
     files.sort();
     files
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn group(files: &[&str]) -> Vec<Service> {
+        let files: Vec<String> = files.iter().map(|s| s.to_string()).collect();
+        group_compose_files(&files, "svc", Path::new("/tmp/svc"))
+    }
+
+    #[test]
+    fn extract_variant_strips_prefix_and_extension() {
+        assert_eq!(extract_variant("docker-compose.prod.yml"), "prod");
+        assert_eq!(extract_variant("compose.staging.yaml"), "staging");
+        assert_eq!(extract_variant("docker-compose.override.yml"), "override");
+    }
+
+    #[test]
+    fn single_file_has_no_variant() {
+        let s = group(&["docker-compose.prod.yml"]);
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].variant, None);
+        assert_eq!(s[0].compose_files, vec!["docker-compose.prod.yml"]);
+        assert_eq!(s[0].label(), "svc");
+    }
+
+    #[test]
+    fn base_and_override_merge_into_default_entry() {
+        let s = group(&["docker-compose.override.yml", "docker-compose.yml"]);
+        assert_eq!(s.len(), 1);
+        assert!(s[0].compose_files.is_empty());
+        assert_eq!(s[0].variant, None);
+    }
+
+    #[test]
+    fn variants_become_separate_entries() {
+        let s = group(&[
+            "docker-compose.dev.yml",
+            "docker-compose.override.yml",
+            "docker-compose.prod.yml",
+            "docker-compose.yml",
+        ]);
+        assert_eq!(s.len(), 3);
+        assert!(s[0].compose_files.is_empty());
+        assert_eq!(s[1].label(), "svc (dev)");
+        assert_eq!(s[2].label(), "svc (prod)");
+        assert_eq!(s[2].compose_files, vec!["docker-compose.prod.yml"]);
+    }
+
+    #[test]
+    fn variants_without_base_have_no_default_entry() {
+        let s = group(&["compose.a.yml", "compose.b.yml"]);
+        assert_eq!(s.len(), 2);
+        assert!(s.iter().all(|x| x.variant.is_some()));
+    }
+
+    #[test]
+    fn only_overrides_become_explicit_entries() {
+        let s = group(&["compose.override.yml", "docker-compose.override.yml"]);
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].variant.as_deref(), Some("override"));
+    }
 }

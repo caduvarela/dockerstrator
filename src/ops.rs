@@ -235,7 +235,7 @@ fn show_logs(services: &[Service], config: &Config) {
 
 fn stream_logs(service: &Service, legacy: bool) {
     let mut child = match build_compose_cmd(service, legacy)
-        .args(&["logs", "-f"])
+        .args(["logs", "-f"])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
@@ -251,7 +251,7 @@ fn stream_logs(service: &Service, legacy: bool) {
     let t1 = thread::spawn(move || {
         let reader = BufReader::new(child_stdout);
         let stdout = std::io::stdout();
-        for line in reader.lines().flatten() {
+        for line in reader.lines().map_while(Result::ok) {
             let mut out = stdout.lock();
             let _ = write!(out, "{}\r\n", line);
         }
@@ -260,7 +260,7 @@ fn stream_logs(service: &Service, legacy: bool) {
     let t2 = thread::spawn(move || {
         let reader = BufReader::new(child_stderr);
         let stderr = std::io::stderr();
-        for line in reader.lines().flatten() {
+        for line in reader.lines().map_while(Result::ok) {
             let mut err = stderr.lock();
             let _ = write!(err, "{}\r\n", line);
         }

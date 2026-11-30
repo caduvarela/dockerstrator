@@ -27,7 +27,7 @@ pub fn run_docker_compose(service: &Service, args: &[&str], legacy: bool) -> boo
 
 pub fn get_service_status(service: &Service, legacy: bool) -> bool {
     let output = build_compose_cmd(service, legacy)
-        .args(&["ps", "-q"])
+        .args(["ps", "-q"])
         .output();
     match output {
         Ok(out) => !out.stdout.is_empty(),
