@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0] - 2026-11-30
+
+### Added
+- Discovery of multiple compose files per directory: variants such as `docker-compose.prod.yml` or `compose.staging.yaml` are listed as separate entries (e.g. `rabbitmq (prod)`)
+- Variant name shown next to the service name in selection menus, status and results
+- Unit tests for compose file grouping
+
+### Changed
+- `docker-compose.yml` + `docker-compose.override.yml` are handled as a single default entry, letting Docker Compose merge them automatically
+
+### Fixed
+- Minor clippy warnings (log streaming no longer risks looping on read errors)
+
 ## [1.0.0] - 2026-02-22
 
 ### Added

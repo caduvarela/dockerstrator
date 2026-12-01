@@ -14,6 +14,7 @@ That's it. The `dockerstrator` command is now available globally.
 
 - **Agnostic**: Works with any folder structure containing `docker-compose.yml` files
 - **Zero Configuration**: Automatically discovers all services recursively
+- **Compose variants**: Multiple compose files in one folder (e.g. `docker-compose.prod.yml`) show up as separate entries
 - **Multi-select**: Choose which services to control with a clean interface
 - **Full control**: Start, stop, restart, pull, and clean volumes
 - **Status view**: See which services are UP or DOWN at a glance
@@ -45,6 +46,27 @@ services/
 ```
 
 Run `dockerstrator` from this directory and select which services to manage.
+
+### Multiple compose files per folder
+
+```
+services/
+└── rabbitmq/
+    ├── docker-compose.yml
+    ├── docker-compose.override.yml
+    ├── docker-compose.dev.yml
+    └── docker-compose.prod.yml
+```
+
+This folder shows up as three entries:
+
+| Entry | Files used |
+|---|---|
+| `rabbitmq` | `docker-compose.yml` + `docker-compose.override.yml` (merged by Docker Compose) |
+| `rabbitmq (dev)` | `docker-compose.dev.yml` |
+| `rabbitmq (prod)` | `docker-compose.prod.yml` |
+
+A folder with a single compose file (of any name) shows up as one entry with no variant label.
 
 ## Build from Source
 
